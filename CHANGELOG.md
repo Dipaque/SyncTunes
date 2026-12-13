@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.2.0] - 2026-12-13
+### Added
+- Added virtualized listing in library page
+- Added sort functionality in the library page
+
+### Fixed
+- Fixed search in library songs by adding debouncing
+
+### Improvements
+- Increased TTL for home page cache
+
+
 ## [4.1.0] - 2026-08-11
 
 ### Added
