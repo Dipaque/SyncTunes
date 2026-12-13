@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import apiClient from '../../utils/apiClient';
+import apiClient from '../../service/apiClient';
 import { useStateContext } from '../../Context/ContextProvider';
 import { IoMusicalNotesOutline } from 'react-icons/io5';
 import { CgTranscript } from 'react-icons/cg';

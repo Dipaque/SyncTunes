@@ -4,7 +4,7 @@ import { db } from "../firebase-config";
 import { doc, onSnapshot, updateDoc, Timestamp } from "firebase/firestore";
 import { useStateContext } from "../Context/ContextProvider";
 import { getUniqueObjectsById } from "../Functions/removeDupes";
-import apiClient from "../utils/apiClient";
+import apiClient from "../service/apiClient";
 import { 
   localStorage_autoSuggest, 
   localStorage_autoSuggestLimit,

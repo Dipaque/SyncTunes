@@ -19,8 +19,8 @@ import {
 } from "../constants";
 
 // Import utils
-import apiClient from "../utils/apiClient";
-import { appCache } from "../utils/cache";
+import apiClient from "../service/apiClient";
+import { appCache } from "../service/cache";
 
 const CACHE_TTL_MS = 4 * 60 * 60 * 1000;
 

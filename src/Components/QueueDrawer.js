@@ -57,7 +57,7 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
     };
   
     fetchRoomData();
-  }, [roomCode, playerMode, songsList]);
+  }, [roomCode, playerMode, currentPlaying?.id]);
 
   const handleOpen = () => {
     setIsOpen(!isOpen);

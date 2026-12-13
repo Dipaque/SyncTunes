@@ -5,7 +5,7 @@ import SongCard from "../Components/SongCard";
 import "../App.css";
 import Toast from "../Components/Toast";
 import { localStorage_recentSearches } from "../constants";
-import apiClient from "../utils/apiClient";
+import apiClient from "../service/apiClient";
 import Spinner from "../Components/loading/Spinner";
 import { useStateContext } from "../Context/ContextProvider";
 

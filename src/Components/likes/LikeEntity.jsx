@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { IoIosHeartEmpty } from "react-icons/io";
 import { IoHeart } from "react-icons/io5";
 import Cookies from "js-cookie";
-import apiClient from "../../utils/apiClient";
+import apiClient from "../../service/apiClient";
 import { library_route } from "../../constants";
 
 

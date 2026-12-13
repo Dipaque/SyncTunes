@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { getAuth } from 'firebase/auth';
-import { appCache } from '../utils/cache';
+import { appCache } from '../service/cache';
 
 const MAX_CACHE_LIMIT = 30; // Maximum number of items to keep per type
 
