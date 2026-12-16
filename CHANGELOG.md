@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.3.0] - 2026-12-13
+### Added
+- Added sort on library tabs
+- Updated song info on song play
+
 ## [4.2.0] - 2026-12-13
 ### Added
 - Added virtualized listing in library page
