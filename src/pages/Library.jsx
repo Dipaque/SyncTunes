@@ -430,9 +430,35 @@ const Library = () => {
 
       case 'artists':
         return visibleItems.length > 0 ? (
-          visibleItems.map((artist) => (
+          <>
+           <div className="flex items-center justify-between gap-4 mb-4 px-1">
+              <div className="text-sm flex flex-col items-start gap-2 font-medium text-gray-400 px-1">
+                <span className="text-lg text-white">Fav Artists</span>
+                {getActiveTabCountInfo()}
+              </div>
+              <button
+                  type="button"
+                  aria-label={getSortAriaLabel()}
+                  title={getSortAriaLabel()}
+                  onClick={handleToggleSort}
+                  className={`transition-colors float-end ${
+                    sortOrder !== 'none'
+                      ? 'text-[#1ed760]'
+                      : 'text-white hover:text-[#1ed760]'
+                  }`}
+                >
+                  {sortOrder === 'desc' ? (
+                    <HiOutlineSortDescending size={28} />
+                  ) : (
+                    <HiOutlineSortAscending size={28} />
+                  )}
+          </button>
+              </div>
+          
+         { visibleItems.map((artist) => (
             <SongCard key={artist.id} {...artist} type="ARTIST" />
-          ))
+          ))}
+          </>
         ) : (
           <GenericNotFound
             content={
@@ -443,9 +469,34 @@ const Library = () => {
 
       case 'albums':
         return visibleItems.length > 0 ? (
-          visibleItems.map((item) => (
+          <>
+             <div className="flex items-center justify-between gap-4 mb-4 px-1">
+              <div className="text-sm flex flex-col items-start gap-2 font-medium text-gray-400 px-1">
+                <span className="text-lg text-white">Liked Albums</span>
+                {getActiveTabCountInfo()}
+              </div>
+              <button
+                  type="button"
+                  aria-label={getSortAriaLabel()}
+                  title={getSortAriaLabel()}
+                  onClick={handleToggleSort}
+                  className={`transition-colors float-end ${
+                    sortOrder !== 'none'
+                      ? 'text-[#1ed760]'
+                      : 'text-white hover:text-[#1ed760]'
+                  }`}
+                >
+                  {sortOrder === 'desc' ? (
+                    <HiOutlineSortDescending size={28} />
+                  ) : (
+                    <HiOutlineSortAscending size={28} />
+                  )}
+          </button>
+              </div>
+         { visibleItems.map((item) => (
             <SongCard key={item.id} {...item} type={item.type} />
-          ))
+          ))}
+          </>
         ) : (
           <GenericNotFound
             content={

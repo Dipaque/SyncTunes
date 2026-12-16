@@ -34,6 +34,7 @@ import JoinRoom from "../Components/modal/JoinRoom";
 import Lyrics from "../Components/player/Lyrics";
 import { getPath } from "../utils/getPath";
 import LikeSong from "../Components/LikeSong";
+import apiClient from "../service/apiClient";
 
 /**
  * Main Player View Component.
@@ -78,6 +79,8 @@ const Index = ({ updateParamsId }) => {
   const [isExternalDevice, setIsExternalDevice] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState("");
   const [isMinified, setIsMinified] = useState(false)
+
+  const [artistId, setArtistId] = useState("")
 
   // At the top of your component:
 const navigate = useNavigate();
@@ -288,6 +291,27 @@ const handleMinimize = () => {
     }
   }, [currentPlaying, playerMode, setCurrentTime, duration]);
 
+  useEffect(()=>{
+      const fetchSongInfo = async() => {
+        try{
+          if(!currentPlaying.id) return
+
+          const response =  await apiClient.get(`/music/song/${currentPlaying.id}`)
+
+          const thumbnails = response.data.thumbnails
+          const artist = response.data.artist
+   
+          setThumbnail(thumbnails[thumbnails.length-1].url)
+          setArtist(artist.name);
+          setArtistId(artist.artistId)
+        } catch (error) {
+            console.log(error)
+        }
+      }
+
+      fetchSongInfo();
+  },[currentPlaying.id])
+
   // --- Render Helpers ---
   const progressBarStyle = {
     width: `${duration ? (currentTime / duration) * 100 : 0}%`,
@@ -357,7 +381,7 @@ const handleMinimize = () => {
                   gradientWidth={40}
                 >
                   <Link 
-                    to={currentPlaying?.artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', currentPlaying.artistId) : "#"} 
+                    to={currentPlaying?.artistId || artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', currentPlaying.artistId||artistId) : "#"} 
                     className="text-slate-400 m-2 mt-1 text-sm no-underline hover:text-white transition-colors"
                   >
                     {artist || "Unknown Artist"}
@@ -365,7 +389,7 @@ const handleMinimize = () => {
                 </Marquee>
               ) : (
                 <Link 
-                  to={currentPlaying?.artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', currentPlaying.artistId) : "#"} 
+                  to={currentPlaying?.artistId || artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', currentPlaying.artistId || artistId) : "#"} 
                   className="flex items-center gap-2 text-slate-400 m-2 mt-1 text-sm no-underline hover:text-white transition-colors  truncate"
                 >
                    {artist || "Unknown Artist"}
