@@ -299,11 +299,11 @@ const handleMinimize = () => {
           const response =  await apiClient.get(`/music/song/${currentPlaying.id}`)
 
           const thumbnails = response?.data?.thumbnails
-          const artist = response?.data?.artist
+          const artist = response?.data?.artists
    
           setThumbnail(thumbnails[thumbnails?.length-1]?.url)
-          setArtist(artist?.name);
-          setArtistId(artist?.artistId)
+          setArtist(artist[0]?.name);
+          setArtistId(artist[0]?.artistId)
         } catch (error) {
             console.log(error)
         }
@@ -381,7 +381,7 @@ const handleMinimize = () => {
                   gradientWidth={40}
                 >
                   <Link 
-                    to={currentPlaying?.artistId || artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', currentPlaying.artistId||artistId) : "#"} 
+                    to={artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', artistId) : "#"} 
                     className="text-slate-400 m-2 mt-1 text-sm no-underline hover:text-white transition-colors"
                   >
                     {artist || "Unknown Artist"}
@@ -389,7 +389,7 @@ const handleMinimize = () => {
                 </Marquee>
               ) : (
                 <Link 
-                  to={currentPlaying?.artistId || artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', currentPlaying.artistId || artistId) : "#"} 
+                  to={artistId ? getPath(ROUTE.ARTIST, roomCode).replace(':artist', artistId) : "#"} 
                   className="flex items-center gap-2 text-slate-400 m-2 mt-1 text-sm no-underline hover:text-white transition-colors  truncate"
                 >
                    {artist || "Unknown Artist"}

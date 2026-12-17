@@ -185,17 +185,16 @@ const YouTubeVideo = ({ videoIds: propVideoIds }) => {
         if (isSolo) {
           if (autoSuggest) {
             const { data } = await apiClient.get(`music/song/${currentPlaying.id}/up-next`);
-              
             if (data && data.length > 0) {
               const suggestionLimit = localStorage.getItem(localStorage_autoSuggestLimit) || 5;
               const limit = Math.min(suggestionLimit, data.length - 1);
               
               const refactoredSongs = data.slice(0, limit).map((song) => ({
                 image: song?.thumbnail || song?.thumbnails?.[song?.thumbnails?.length - 1]?.url || "",
-                title: song?.title || "Unknown Title",
+                title: song?.name || "Unknown Title",
                 id: song?.videoId || "",
-                artistId: song?.artists?.artistId || null, 
-                channelName: song?.artists || song?.artist?.name || "Unknown Artist",
+                artistId: song?.artist?.artistId || null, 
+                channelName: song?.artist?.name || "Unknown Artist",
                 playedBy: "Auto Suggest"
               }));
               
