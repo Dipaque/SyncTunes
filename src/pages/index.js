@@ -298,12 +298,12 @@ const handleMinimize = () => {
 
           const response =  await apiClient.get(`/music/song/${currentPlaying.id}`)
 
-          const thumbnails = response.data.thumbnails
-          const artist = response.data.artist
+          const thumbnails = response?.data?.thumbnails
+          const artist = response?.data?.artist
    
-          setThumbnail(thumbnails[thumbnails.length-1].url)
-          setArtist(artist.name);
-          setArtistId(artist.artistId)
+          setThumbnail(thumbnails[thumbnails?.length-1]?.url)
+          setArtist(artist?.name);
+          setArtistId(artist?.artistId)
         } catch (error) {
             console.log(error)
         }
