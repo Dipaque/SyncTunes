@@ -121,8 +121,10 @@ const Search = () => {
                 : obj.type === "ARTIST"
                 ? obj.artistId
                 : null;
+
+            const thumbnails = obj?.thumbnails
                 
-            const imageUrl = obj?.thumbnails?.[0]?.url;
+            const imageUrl = thumbnails?.[thumbnails.length-1]?.url;
               
             const artistName = obj.artist?.name || obj.name;
 

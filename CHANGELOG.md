@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.4.1] - 2026-12-20
+### Improvements
+- Changed search thumbnail quality
+
 ## [4.4.0] - 2026-12-20
 ### Added
 - Added artist discography and album list
