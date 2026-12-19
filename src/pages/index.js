@@ -228,6 +228,25 @@ const handleMinimize = () => {
     }
   };
 
+  const normalizeThumbnail = (url) => {
+    if (!url) return url;
+  
+    // Googleusercontent artwork
+    if (url.includes("yt3.googleusercontent.com")) {
+      return url.replace(/=w\d+-h\d+/, "=w1200-h1200");
+    }
+  
+    // YouTube video thumbnails
+    if (url.includes("i.ytimg.com")) {
+      return url.replace(
+        /\/(default|mqdefault|hqdefault|sddefault|maxresdefault)\.jpg/,
+        "/maxresdefault.jpg"
+      );
+    }
+  
+    return url;
+  };
+
   const unlockDeviceLabels = async (e) => {
     e.stopPropagation();
     try {
@@ -298,12 +317,14 @@ const handleMinimize = () => {
 
           const response =  await apiClient.get(`/music/song/${currentPlaying.id}`)
 
-          const thumbnails = response?.data?.thumbnails
           const artist = response?.data?.artists
    
-          setThumbnail(thumbnails[thumbnails?.length-1]?.url)
           setArtist(artist[0]?.name);
           setArtistId(artist[0]?.artistId)
+          setCurrentPlaying((prev)=> ({
+            ...prev,
+            channelName: artist[0].name,
+          }))
         } catch (error) {
             console.log(error)
         }
@@ -335,8 +356,8 @@ const handleMinimize = () => {
           {/* Album Artwork */}
           <div className="m-3 mt-8 ms-4 me-4">
             <img
-              src={thumbnail}
-              className="h-56 mx-auto rounded-md object-cover shadow-lg"
+              src={normalizeThumbnail(thumbnail)}
+              className="h-56 mx-auto rounded-md object-cover object-center shadow-lg aspect-square"
               alt="Track thumbnail"
               loading="lazy"
             />

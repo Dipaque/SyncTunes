@@ -122,9 +122,7 @@ const Search = () => {
                 ? obj.artistId
                 : null;
                 
-            const imageUrl =
-              obj?.thumbnails?.[obj?.thumbnails?.length - 1]?.url ||
-              obj?.thumbnails?.[0]?.url;
+            const imageUrl = obj?.thumbnails?.[0]?.url;
               
             const artistName = obj.artist?.name || obj.name;
 

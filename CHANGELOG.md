@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.4.0] - 2026-12-20
+### Added
+- Added artist discography and album list
+- Added live time lyrics
+
+### Improvements
+- Added referrer policy as no-referrer for images
+- Restricted the song thumbnail size
+
 ## [4.3.1] - 2026-12-17
 ### Changes
 - Changed key names from up-next api response

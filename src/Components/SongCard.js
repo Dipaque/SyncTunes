@@ -155,7 +155,10 @@ const SongCard = ({ image, title, id, channelName, type, setToastDisplay, setToa
 
   return (
     <div className='flex flex-row p-2 px-1 pe-1 items-center gap-3 text-white cursor-pointer w-full hover:bg-zinc-900/40 rounded-lg transition-colors'>
-      <img src={image} className={imageStyles} onClick={handlePlay} alt={title} />
+      <img src={image} 
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      decoding="async" className={imageStyles} onClick={handlePlay} alt={title} />
       
       <div className='flex-1 min-w-0 flex flex-col justify-center' onClick={handlePlay}>
         <div className="flex items-center gap-2 min-w-0">
