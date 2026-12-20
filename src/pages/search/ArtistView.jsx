@@ -226,45 +226,51 @@ const ArtistView = () => {
         </div>
       </div>
 
-      {/* Navigation Tabs + Global Actions */}
-      <div 
-      className="px-4 mb-6 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {[
-            { id: TABS.OVERVIEW, label: "Overview" },
-            {
-              id: TABS.SONGS,
-              label: songsFeed.total ? `Songs (${songsFeed.total})` : "Songs",
-            },
-            {
-              id: TABS.ALBUMS,
-              label: albumsFeed.total ? `Albums (${albumsFeed.total})` : "Albums",
-            },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
-                activeTab === tab.id
-                  ? "bg-white text-black"
-                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    {/* Global Actions Row (Like & Shuffle) */}
+    <div className="px-4 mb-3 flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => handleShuffleSongs(playableSongs)}
+          aria-label="Shuffle artist songs"
+          title="Shuffle"
+          className="p-1.5 rounded-full text-white hover:text-[#1ed760] hover:bg-zinc-900 transition-colors cursor-pointer bg-transparent border-0"
+        >
+          <IoShuffleOutline size={32} />
+        </button>
+        <div className="flex items-center">
+          <LikeEntity id={artistId} type="artist" iconSize={32} />
         </div>
+      </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <IoShuffleOutline
-            size={28}
-            className="cursor-pointer text-white hover:text-[#1ed760] transition-colors"
-            onClick={() => handleShuffleSongs(playableSongs)}
-            title="Shuffle"
-          />
-          <LikeEntity id={artistId} type="artist" iconSize={28} />
-        </div>
+      {/* Full-Width Navigation Tabs */}
+      <div
+        data-no-tab-swipe="true"
+        className="px-4 mb-5 flex items-center gap-2  no-scrollbar"
+      >
+        {[
+          { id: TABS.OVERVIEW, label: "Overview" },
+          {
+            id: TABS.SONGS,
+            label: songsFeed.total ? `Songs (${songsFeed.total})` : "Songs",
+          },
+          {
+            id: TABS.ALBUMS,
+            label: albumsFeed.total ? `Albums (${albumsFeed.total})` : "Albums",
+          },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3.5 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
+              activeTab === tab.id
+                ? "bg-white text-black"
+                : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Main Content Area */}

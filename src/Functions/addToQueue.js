@@ -28,7 +28,6 @@ const addToQueue = async (
   setVideoIds,         // ⚠️ NEW: Pass this from component
   setCurrentPlaying    // ⚠️ NEW: Pass this from component
 ) => {
-    debugger;
   const isSolo = playerMode === PLAYER_MODE.SOLO;
   const newSong = { image, title, id, channelName, playedBy: name, artistId, queueIndex: songs?.length > 0 ? songs?.length : 0  };
 

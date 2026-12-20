@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.5.0] - 2026-12-20
+### Added
+- Added personal playlist creation.
+
+### Changes
+- Removed debugger in addToQueue
+- Breakdown the library into multiple component for better maintainability
+
 ## [4.4.1] - 2026-12-20
 ### Improvements
 - Changed search thumbnail quality

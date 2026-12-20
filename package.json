@@ -1,6 +1,6 @@
 {
   "name": "share-my-music",
-  "version": "4.4.1",
+  "version": "4.5.0",
   "private": true,
   "dependencies": {
     "@headlessui/react": "^1.7.18",
