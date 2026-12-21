@@ -71,7 +71,7 @@ const MenuAction = memo(({ icon, label, onClick, danger = false }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`w-full flex items-center gap-3 text-left text-sm font-medium cursor-pointer transition-colors p-2.5 pt-3 pb-3 -mx-2 rounded-lg hover:bg-zinc-800 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500 ${
+    className={`w-full flex items-center gap-3 text-left  font-medium cursor-pointer transition-colors p-2.5 pt-3 pb-3 -mx-2 rounded-lg hover:bg-zinc-800 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500 ${
       danger
         ? "text-red-500 hover:text-red-400"
         : "text-gray-300 hover:text-white"

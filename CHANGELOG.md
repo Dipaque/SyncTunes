@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.6.1] - 2026-12-22
+### Added
+- Changed colour of `add to playlist`
+- Increased text size in kebab button
+
 ## [4.6.0] - 2026-12-21
 ### Added
 - Added image caching

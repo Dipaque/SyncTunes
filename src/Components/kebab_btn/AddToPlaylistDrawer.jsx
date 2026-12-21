@@ -321,7 +321,7 @@ const AddToPlaylistDrawer = ({ isOpen, toggle, songDetails }) => {
           <button
             type="button"
             onClick={handleOpenCreateDrawer}
-            className="flex items-center gap-3 text-emerald-400 cursor-pointer hover:text-emerald-300 transition-colors p-2 -mx-2 rounded-lg hover:bg-zinc-800 mt-3 border-t border-zinc-800 pt-3"
+            className="flex items-center gap-3 text-[#1ed760] cursor-pointer hover:text-emerald-300 transition-colors p-2 -mx-2 rounded-lg hover:bg-zinc-800 mt-3 border-t border-zinc-800 pt-3"
           >
             <IoAddCircleOutline size={26} />
             <span className="font-medium text-sm">Add New Playlist</span>
