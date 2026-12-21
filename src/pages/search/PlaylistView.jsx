@@ -23,6 +23,7 @@ import shuffle from '../../Functions/shuffle';
 import Shimmer from '../../Components/Shimmer';
 import SongCard from '../../Components/SongCard';
 import Toast from '../../Components/Toast';
+import PlaylistKebabMenu from '../../Components/playlist/PlaylistKebabMenu';
 import GenericNotFound from '../../Components/NotFoundPage';
 
 const UUID_REGEX =
@@ -308,6 +309,57 @@ const PlaylistView = () => {
     activeRoomCode,
   ]);
 
+  // Queue all songs in the playlist without navigating away
+  const handleAddPlaylistToQueue = useCallback(async () => {
+    if (!playlist?.songs?.length) return;
+
+    await bulkQueue({
+      newSongs: buildQueueSongs(),
+      queuedSongs: videoIds,
+      playerMode,
+      setVideoIds,
+      setSongsList,
+    });
+
+    const count = playlist.songs.length;
+    showToast(`Added ${count} ${count === 1 ? 'song' : 'songs'} to queue`);
+  }, [
+    playlist?.songs?.length,
+    buildQueueSongs,
+    videoIds,
+    playerMode,
+    setVideoIds,
+    setSongsList,
+    showToast,
+  ]);
+
+  // Sync local view + Library IndexedDB cache immediately after editing
+  const handlePlaylistUpdated = useCallback(
+    async (updatedPlaylist) => {
+      setCustomPlaylist(updatedPlaylist);
+
+      if (userId) {
+        const cacheKey = `playlists_data_${userId}`;
+        const cached = await appCache.get(cacheKey);
+        if (Array.isArray(cached)) {
+          await appCache.set(
+            cacheKey,
+            cached.map((p) =>
+              p.id === updatedPlaylist.id
+                ? {
+                    ...p,
+                    name: updatedPlaylist.name,
+                    thumbnail: updatedPlaylist.thumbnail,
+                  }
+                : p
+            )
+          );
+        }
+      }
+    },
+    [userId]
+  );
+
   const handleDeletePlaylist = useCallback(async () => {
     if (!isCustomPlaylist || !playlist?.id || isDeleting) return;
 
@@ -340,6 +392,68 @@ const PlaylistView = () => {
     }
   }, [isCustomPlaylist, playlist?.id, playlist?.title, isDeleting, userId, nav, showToast]);
 
+  const handleRemoveSong = useCallback(
+    async (songId) => {
+      if (!isCustomPlaylist || !customPlaylist?.id || !songId) return;
+
+      const previousPlaylist = customPlaylist;
+      const optimisticSongs = (customPlaylist.songs || []).filter(
+        (s) => s.id !== songId
+      );
+
+      // Optimistic UI update
+      setCustomPlaylist((prev) =>
+        prev ? { ...prev, songs: optimisticSongs } : prev
+      );
+
+      try {
+        const { data } = await apiClient.delete(
+          `${library_route}/playlists/${customPlaylist.id}/songs/${encodeURIComponent(songId)}`
+        );
+
+        const updatedPlaylist = data?.playlist || {
+          ...customPlaylist,
+          songs: optimisticSongs,
+        };
+        setCustomPlaylist(updatedPlaylist);
+
+        // Keep Library IndexedDB cache in sync (songCount + first 4 cover thumbs)
+        if (userId) {
+          const cacheKey = `playlists_data_${userId}`;
+          const cached = await appCache.get(cacheKey);
+          if (Array.isArray(cached)) {
+            const nextSongs = Array.isArray(updatedPlaylist.songs)
+              ? updatedPlaylist.songs
+              : optimisticSongs;
+
+            await appCache.set(
+              cacheKey,
+              cached.map((p) =>
+                p.id === updatedPlaylist.id
+                  ? {
+                      ...p,
+                      songCount: nextSongs.length,
+                      songs: nextSongs.slice(0, 4),
+                    }
+                  : p
+              )
+            );
+          }
+        }
+
+        showToast('Removed from playlist');
+      } catch (err) {
+        // Roll back UI if API call fails
+        console.error('Failed to remove song from playlist:', err);
+        setCustomPlaylist(previousPlaylist);
+        showToast(
+          err?.response?.data?.message || 'Failed to remove song from playlist'
+        );
+      }
+    },
+    [isCustomPlaylist, customPlaylist, userId, showToast]
+  );
+
   const isLoading = isCustomPlaylist ? isCustomLoading : isYtLoading;
 
   if (isLoading) {
@@ -368,20 +482,16 @@ const PlaylistView = () => {
           className="text-white hover:text-gray-300 cursor-pointer bg-transparent border-0 p-1"
         >
           <IoArrowBack size={26} />
-        </button>
+        </button>    
 
-        {playlist.isCustom && (
-          <button
-            type="button"
-            disabled={isDeleting}
-            aria-label="Delete playlist"
-            title="Delete playlist"
-            onClick={handleDeletePlaylist}
-            className="text-gray-400 hover:text-red-500 disabled:opacity-50 transition-colors cursor-pointer bg-transparent border-0 p-1"
-          >
-            <IoTrashOutline size={22} />
-          </button>
-        )}
+        <PlaylistKebabMenu
+          playlist={playlist}
+          isDeleting={isDeleting}
+          onAddToQueue={handleAddPlaylistToQueue}
+          onDeletePlaylist={handleDeletePlaylist}
+          onPlaylistUpdated={handlePlaylistUpdated}
+          onShowToast={showToast}
+        />
       </div>
 
       {/* Hero Section */}
@@ -478,6 +588,7 @@ const PlaylistView = () => {
               artistId={song.artistId}
               setToastDisplay={setToastDisplay}
               setToastMsg={setToastMsg}
+              onRemoveFromPlaylist={playlist.isCustom ? handleRemoveSong : undefined}
             />
           ))}
         </div>

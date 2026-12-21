@@ -10,6 +10,7 @@ import {
   IoShuffleOutline,
   IoPlaySkipForwardOutline,
   IoCloseOutline,
+  IoTrashOutline,
 } from 'react-icons/io5';
 import { Offcanvas, OffcanvasHeader, OffcanvasBody } from 'reactstrap';
 import addToQueue from '../Functions/addToQueue';
@@ -47,6 +48,7 @@ const SongCard = ({
   isRecentRequired = false,
   artistId = '',
   onRemoveRecent,
+  onRemoveFromPlaylist,
 }) => {
   const { id: paramsId } = useParams();
   const nav = useNavigate();
@@ -293,6 +295,16 @@ const SongCard = ({
         handlePin({ song });
       },
     },
+    ...(onRemoveFromPlaylist
+      ? [
+          {
+            label: 'Remove from Playlist',
+            icon: <IoTrashOutline className="text-red-500" size={22} />,
+            danger: true,
+            action: () => onRemoveFromPlaylist(id),
+          },
+        ]
+      : []),
   ];
 
   const imageStyles =
@@ -386,7 +398,11 @@ const SongCard = ({
               {menuOptions.map((option) => (
                 <div
                   key={option.label}
-                  className="flex items-center gap-3 text-gray-300 cursor-pointer hover:text-white transition-colors p-2 pt-3 pb-3 -mx-2 rounded-lg hover:bg-zinc-800 mt-2"
+                  className={`flex items-center gap-3 cursor-pointer transition-colors p-2 -mx-2 rounded-lg hover:bg-zinc-800 mt-2 ${
+                    option.danger
+                      ? 'text-red-500 hover:text-red-400'
+                      : 'text-gray-300 hover:text-white'
+                  }`}
                   onClick={() => handleMenuAction(option.action, option.toast)}
                 >
                   {option.icon} {option.label}

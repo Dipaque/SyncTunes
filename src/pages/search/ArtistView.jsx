@@ -207,27 +207,9 @@ const ArtistView = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            {playableSongs?.length > 0 && (
-              <button
-                type="button"
-                onClick={() => handlePlaySongs(playableSongs)}
-                aria-label="Play artist songs"
-                className="bg-white text-black p-3 rounded-full hover:scale-105 transition-transform flex items-center justify-center shadow-xl"
-              >
-                {isPlayingFromArtist && !isPause ? (
-                  <IoPause size={28} />
-                ) : (
-                  <IoPlay size={28} className="ml-1" />
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-    {/* Global Actions Row (Like & Shuffle) */}
-    <div className="px-4 mb-3 flex items-center justify-end gap-3">
+          <div className="flex items-center gap-2">
+                {/* Global Actions Row (Like & Shuffle) */}
+    {/* <div className="px-4 mb-3 flex items-center justify-end gap-3"> */}
         <button
           type="button"
           onClick={() => handleShuffleSongs(playableSongs)}
@@ -239,6 +221,24 @@ const ArtistView = () => {
         </button>
         <div className="flex items-center">
           <LikeEntity id={artistId} type="artist" iconSize={32} />
+        </div>
+      {/* </div> */}
+
+            {playableSongs?.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handlePlaySongs(playableSongs)}
+                aria-label="Play artist songs"
+                className="bg-white text-black p-2 rounded-full hover:scale-105 transition-transform flex items-center justify-center shadow-xl"
+              >
+                {isPlayingFromArtist && !isPause ? (
+                  <IoPause size={28} />
+                ) : (
+                  <IoPlay size={28} className="ml-1" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

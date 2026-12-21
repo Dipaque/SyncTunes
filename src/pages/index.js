@@ -490,7 +490,7 @@ const handleMinimize = () => {
       )}
 
       {/* Auxiliary Controls (Bottom Toolbar) */}
-      <div className="flex items-center justify-between ms-3 -mt-5 pb-14">
+      <div className="flex items-center justify-between ms-3 -mt-5 pb-7">
         <button 
           onClick={unlockDeviceLabels}
           className="cursor-pointer focus:outline-none p-2 rounded-lg hover:bg-zinc-900/50 transition-colors"

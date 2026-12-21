@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.6.0] - 2026-12-21
+### Added
+- Added image caching
+- Added edit playlist and remove songs from the playlist
+
 ## [4.5.0] - 2026-12-20
 ### Added
 - Added personal playlist creation.
