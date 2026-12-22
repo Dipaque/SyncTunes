@@ -25,6 +25,7 @@ import SongCard from '../../Components/SongCard';
 import Toast from '../../Components/Toast';
 import PlaylistKebabMenu from '../../Components/playlist/PlaylistKebabMenu';
 import GenericNotFound from '../../Components/NotFoundPage';
+import AlbumShimmer from '../../Components/loading/AlbumShimmer';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -458,11 +459,8 @@ const PlaylistView = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-black min-h-screen pt-5 px-4 flex flex-col gap-4">
-        <div className="w-48 h-48 bg-zinc-800 animate-pulse rounded-lg mx-auto" />
-        {Array.from({ length: 10 }).map((_, i) => (
-          <Shimmer key={i} />
-        ))}
+      <div className="bg-black min-h-screen pt-10 px-4">
+        <AlbumShimmer />
       </div>
     );
   }

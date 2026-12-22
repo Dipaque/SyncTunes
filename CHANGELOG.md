@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.7.1] - 2026-12-22
+### Changes
+- Changed Shimmer in playlist view
+
 ## [4.7.0] - 2026-12-22
 ### Fixes
 - Fixed artist page design overflow
