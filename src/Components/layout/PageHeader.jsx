@@ -12,7 +12,7 @@ const PageHeader = ({title}) => {
       <IoArrowBack size={23}  />
     </div>
   
-    <div className="col-span-1 flex justify-center">
+    <div className="col-span-1 flex justify- text-nowrap">
       <span>{title}</span>
     </div>
   

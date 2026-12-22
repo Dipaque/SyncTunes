@@ -371,7 +371,7 @@ const SongCard = ({
               borderTopRightRadius: '14px',
             }}
             direction="bottom"
-            className="!bg-zinc-900 !text-slate-200 !h-[80%] !max-w-screen-sm !rounded-t-2xl !mx-auto"
+            className="!bg-zinc-900 !text-slate-200 !h-[50%] !max-w-screen-sm !rounded-t-2xl !mx-auto"
           >
             <div
               className="border-1 border-zinc-600 p-[2px] bg-zinc-600 w-10 rounded-full mx-auto mt-3 cursor-pointer"

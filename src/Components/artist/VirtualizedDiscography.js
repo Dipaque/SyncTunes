@@ -1,10 +1,7 @@
 import React, { useEffect, useRef, useState, memo } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import SongCard from "../SongCard";
 
-/**
- * Memoized album tile to avoid unnecessary re-renders during fast scrolling.
- */
 const AlbumTile = memo(({ album, onSelect }) => (
   <div
     className="cursor-pointer group flex flex-col"
@@ -18,15 +15,12 @@ const AlbumTile = memo(({ album, onSelect }) => (
       decoding="async"
       className="w-full aspect-square object-cover rounded-md mb-2 bg-zinc-900 group-hover:opacity-80 transition-opacity"
     />
-    <p className="text-sm font-semibold text-white truncate">{album.name}</p>
-    <p className="text-xs text-gray-400">{album.year || "Album"}</p>
+    <p className="text-sm font-semibold text-white truncate m-0">{album.name}</p>
+    <p className="text-xs text-gray-400 m-0 mt-0.5">{album.year || "Album"}</p>
   </div>
 ));
 AlbumTile.displayName = "AlbumTile";
 
-/**
- * Shimmer skeleton shown at the bottom while fetching the next cursor page.
- */
 const RowLoader = () => (
   <div className="flex items-center gap-3 px-2 py-2 animate-pulse">
     <div className="w-12 h-12 rounded-md bg-zinc-800 shrink-0" />
@@ -37,38 +31,34 @@ const RowLoader = () => (
   </div>
 );
 
-/**
- * Virtualized vertical list for artist songs with automatic cursor infinite-scroll.
- *
- * @param {Object} props
- * @param {Array} props.songs - Normalized songs array
- * @param {boolean} props.hasMore - Whether more pages exist on the server
- * @param {boolean} props.isLoadingMore - Active cursor request state
- * @param {string|null} props.error - Error message if last fetch failed
- * @param {Function} props.loadMore - Trigger next cursor fetch
- */
 export const VirtualizedSongsList = ({
   songs,
   hasMore,
   isLoadingMore,
   error,
   loadMore,
+  emptyMessage = "No songs available.",
 }) => {
-  const parentRef = useRef(null);
+  const listRef = useRef(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
 
-  // Include 1 extra sentinel row when more items can be loaded
+  useEffect(() => {
+    if (listRef.current) {
+      setScrollMargin(listRef.current.offsetTop);
+    }
+  }, [songs.length]);
+
   const rowCount = hasMore ? songs.length + 1 : songs.length;
 
-  const rowVirtualizer = useVirtualizer({
+  const rowVirtualizer = useWindowVirtualizer({
     count: rowCount,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 68, // Approx height of SongCard + gap
+    estimateSize: () => 68,
     overscan: 6,
+    scrollMargin,
   });
 
   const virtualItems = rowVirtualizer.getVirtualItems();
 
-  // Trigger cursor fetch when the last rendered virtual row approaches the end
   useEffect(() => {
     const lastItem = virtualItems[virtualItems.length - 1];
     if (!lastItem) return;
@@ -79,14 +69,11 @@ export const VirtualizedSongsList = ({
   }, [virtualItems, songs.length, hasMore, isLoadingMore, error, loadMore]);
 
   if (!songs.length && !isLoadingMore) {
-    return <p className="text-center text-gray-400 py-10 text-sm">No songs available.</p>;
+    return <p className="text-center text-gray-400 py-10 text-sm">{emptyMessage}</p>;
   }
 
   return (
-    <div
-      ref={parentRef}
-      className="h-[65vh] overflow-y-auto pr-1 custom-scrollbar"
-    >
+    <div ref={listRef} className="w-full">
       <div
         className="relative w-full"
         style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
@@ -101,7 +88,7 @@ export const VirtualizedSongsList = ({
               className="absolute top-0 left-0 w-full"
               style={{
                 height: `${virtualRow.size}px`,
-                transform: `translateY(${virtualRow.start}px)`,
+                transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
               }}
             >
               {isLoaderRow ? (
@@ -137,18 +124,6 @@ export const VirtualizedSongsList = ({
   );
 };
 
-/**
- * Virtualized responsive grid for artist albums.
- * Virtualizes rows of 2–4 columns depending on container width.
- *
- * @param {Object} props
- * @param {Array} props.albums - Normalized albums array
- * @param {boolean} props.hasMore - Whether more pages exist
- * @param {boolean} props.isLoadingMore - Active cursor request state
- * @param {string|null} props.error - Error message if last fetch failed
- * @param {Function} props.loadMore - Trigger next cursor fetch
- * @param {Function} props.onSelectAlbum - Callback with albumId
- */
 export const VirtualizedAlbumsGrid = ({
   albums,
   hasMore,
@@ -156,35 +131,37 @@ export const VirtualizedAlbumsGrid = ({
   error,
   loadMore,
   onSelectAlbum,
+  emptyMessage = "No albums available.",
 }) => {
-  const parentRef = useRef(null);
+  const listRef = useRef(null);
   const [columns, setColumns] = useState(2);
+  const [scrollMargin, setScrollMargin] = useState(0);
 
-  // Adapt column count cleanly to container width
   useEffect(() => {
-    const el = parentRef.current;
+    const el = listRef.current;
     if (!el) return;
 
-    const updateCols = () => {
+    const updateLayout = () => {
       const w = el.clientWidth;
       if (w >= 768) setColumns(4);
       else if (w >= 520) setColumns(3);
       else setColumns(2);
+      setScrollMargin(el.offsetTop);
     };
 
-    updateCols();
-    const observer = new ResizeObserver(updateCols);
+    updateLayout();
+    const observer = new ResizeObserver(updateLayout);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
   const totalRows = Math.ceil(albums.length / columns) + (hasMore ? 1 : 0);
 
-  const rowVirtualizer = useVirtualizer({
+  const rowVirtualizer = useWindowVirtualizer({
     count: totalRows,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 225, // Card square image + 2 text lines + gap
+    estimateSize: () => 225,
     overscan: 3,
+    scrollMargin,
   });
 
   const virtualRows = rowVirtualizer.getVirtualItems();
@@ -200,14 +177,11 @@ export const VirtualizedAlbumsGrid = ({
   }, [virtualRows, albums.length, columns, hasMore, isLoadingMore, error, loadMore]);
 
   if (!albums.length && !isLoadingMore) {
-    return <p className="text-center text-gray-400 py-10 text-sm">No albums available.</p>;
+    return <p className="text-center text-gray-400 py-10 text-sm">{emptyMessage}</p>;
   }
 
   return (
-    <div
-      ref={parentRef}
-      className="h-[65vh] overflow-y-auto pr-1 custom-scrollbar"
-    >
+    <div ref={listRef} className="w-full">
       <div
         className="relative w-full"
         style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
@@ -217,15 +191,13 @@ export const VirtualizedAlbumsGrid = ({
           const rowAlbums = albums.slice(startIdx, startIdx + columns);
           const isLoaderRow = rowAlbums.length === 0;
 
-          console.log(rowAlbums)
-
           return (
             <div
               key={isLoaderRow ? "album-loader-row" : `row-${virtualRow.index}`}
               className="absolute top-0 left-0 w-full grid gap-4 pb-4"
               style={{
                 gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                transform: `translateY(${virtualRow.start}px)`,
+                transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
               }}
             >
               {isLoaderRow

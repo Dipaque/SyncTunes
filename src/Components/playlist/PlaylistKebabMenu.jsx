@@ -42,7 +42,7 @@ const MenuAction = memo(({ icon, label, onClick, danger = false, disabled = fals
     type="button"
     disabled={disabled}
     onClick={onClick}
-    className={`w-full flex items-center gap-3 text-left text-sm font-medium cursor-pointer transition-colors p-2.5 -mx-2 rounded-lg hover:bg-zinc-800 disabled:opacity-50 focus:outline-none ${
+    className={`w-full flex items-center gap-3 text-left  font-medium cursor-pointer transition-colors p-2.5 -mx-2 rounded-lg hover:bg-zinc-800 disabled:opacity-50 focus:outline-none ${
       danger
         ? 'text-red-500 hover:text-red-400'
         : 'text-gray-300 hover:text-white'
@@ -442,14 +442,14 @@ const PlaylistKebabMenu = ({
                 onChange={(e) => setEditName(e.target.value)}
                 maxLength={60}
                 required
-                className="w-full bg-zinc-800 text-white text-sm rounded-lg px-3 py-2.5 border border-zinc-700 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-zinc-800 text-white text-sm rounded-lg px-3 py-2.5 border border-zinc-700 focus:outline-none focus:border-[#1ed760]"
               />
             </div>
 
             <button
               type="submit"
               disabled={isSaving || !editName.trim() || !!thumbnailError}
-              className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-700 disabled:text-gray-400 text-black font-semibold text-sm py-2.5 rounded-lg transition-colors"
+              className="w-full bg-[#1ed760] hover:bg-emerald-400 disabled:bg-zinc-700 disabled:text-gray-400 text-black font-semibold text-sm py-2.5 rounded-lg transition-colors"
             >
               {isSaving ? 'Saving...' : 'Save Changes'}
             </button>

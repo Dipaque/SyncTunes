@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.7.0] - 2026-12-22
+### Fixes
+- Fixed artist page design overflow
+
+### Changes
+- Increased text size inside kebab menus
+- Reduced the drawer height size
+
+### Improvements
+- Added search in the artist's song & album tab
+
 ## [4.6.1] - 2026-12-22
 ### Added
 - Changed colour of `add to playlist`

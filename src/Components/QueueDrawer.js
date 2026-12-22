@@ -1,11 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useStateContext } from "../Context/ContextProvider";
 import { Offcanvas, OffcanvasBody, OffcanvasHeader } from "reactstrap";
 import { HiOutlineQueueList } from "react-icons/hi2";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { HiOutlineMenuAlt4 } from "react-icons/hi";
-import { fontFamily, localStorage_currentPlaying, localStorage_soloQueue, PLAYER_MODE } from "../constants";
-import { getUniqueObjectsById } from "../Functions/removeDupes";
+import {
+  fontFamily,
+  localStorage_currentPlaying,
+  localStorage_soloQueue,
+  PLAYER_MODE,
+} from "../constants";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase-config";
 import { IoPause, IoPlay } from "react-icons/io5";
@@ -13,41 +17,44 @@ import NotFoundGraphic from "../assests/notFound";
 
 const QueueDrawer = ({ handlePlay, handlePause }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { setSongsList, songsList, currentPlaying, isPause, playerMode, setVideoIds, setCurrentPlaying } = useStateContext();
+  const {
+    setSongsList,
+    songsList,
+    currentPlaying,
+    isPause,
+    playerMode,
+    setVideoIds,
+    setCurrentPlaying,
+  } = useStateContext();
+
   const roomCode = sessionStorage.getItem("roomCode") || "";
+  const lastValidIndexRef = useRef(0);
 
   useEffect(() => {
     const fetchRoomData = async () => {
       if (playerMode === PLAYER_MODE.SOLO) {
         try {
           const savedQueue = localStorage.getItem(localStorage_soloQueue);
-          
-          // 1. Only parse if it exists and isn't the literal string "undefined"
-          const parsedQueue = (savedQueue && savedQueue !== "undefined") 
-            ? JSON.parse(savedQueue) 
-            : [];
-            
-          // 2. FORCE fallback to [] if the parsed result somehow isn't an array
+          const parsedQueue =
+            savedQueue && savedQueue !== "undefined"
+              ? JSON.parse(savedQueue)
+              : [];
           const localQueue = Array.isArray(parsedQueue) ? parsedQueue : [];
-          
           setSongsList(localQueue);
         } catch (error) {
           console.error("Failed to parse solo queue from local storage:", error);
-          setSongsList([]); // Fallback on crash
+          setSongsList([]);
         }
       } else {
+        if (!roomCode) return;
         try {
           const docRef = doc(db, "room", roomCode);
           const snapshot = await getDoc(docRef);
-    
+
           if (snapshot.exists()) {
             const data = snapshot.data();
-            if (data && Array.isArray(data.currentSong)) {
-              const uniqueSongs = getUniqueObjectsById(data.currentSong);
-              setSongsList(uniqueSongs);
-            } else {
-              setSongsList([]); // Fallback if Firestore data is malformed
-            }
+            // Keep duplicates intact so repeated songs play in their queued positions
+            setSongsList(Array.isArray(data?.currentSong) ? data.currentSong : []);
           }
         } catch (error) {
           console.error("Error fetching songs:", error);
@@ -55,67 +62,93 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
         }
       }
     };
-  
+
     fetchRoomData();
-  }, [roomCode, playerMode, currentPlaying?.id]);
+  }, [roomCode, playerMode, currentPlaying?.id, currentPlaying?.queueIndex, isOpen, setSongsList]);
 
   const handleOpen = () => {
-    setIsOpen(!isOpen);
+    setIsOpen((prev) => !prev);
   };
 
-  // 🐛 FIX 1: Determine the actual index of the currently playing song
-  const getValidCurrentIndex = () => {
-    const idx = currentPlaying?.queueIndex !== undefined 
-      ? currentPlaying.queueIndex 
-      : songsList?.findIndex((s) => s.id === currentPlaying?.id);
-    return Math.max(0, idx !== -1 ? idx : 0);
-  };
+  // Resolve the exact playing index without snapping back to an earlier duplicate
+  const validCurrentIndex = useMemo(() => {
+    if (!Array.isArray(songsList) || songsList.length === 0) return 0;
 
-  const validCurrentIndex = getValidCurrentIndex();
-  
-  // 🐛 FIX 2: Slice the list to hide previously played songs from the UI
-  const visibleSongs = songsList?.slice(validCurrentIndex);
+    // 1. Trust explicit queueIndex if it matches the currently playing song ID
+    const explicitIdx = currentPlaying?.queueIndex;
+    if (
+      typeof explicitIdx === "number" &&
+      explicitIdx >= 0 &&
+      explicitIdx < songsList.length &&
+      songsList[explicitIdx]?.id === currentPlaying?.id
+    ) {
+      return explicitIdx;
+    }
+
+    if (!currentPlaying?.id) return 0;
+
+    // 2. Fallback: search FORWARD from the last known index first (prevents jumping to index 0)
+    const startFrom = Math.min(lastValidIndexRef.current, songsList.length - 1);
+    for (let i = Math.max(0, startFrom); i < songsList.length; i++) {
+      if (songsList[i]?.id === currentPlaying.id) {
+        return i;
+      }
+    }
+
+    // 3. Final fallback: search from the start (e.g., user skipped backward)
+    const fallbackIdx = songsList.findIndex((s) => s?.id === currentPlaying.id);
+    return fallbackIdx !== -1 ? fallbackIdx : 0;
+  }, [songsList, currentPlaying?.id, currentPlaying?.queueIndex]);
+
+  useEffect(() => {
+    lastValidIndexRef.current = validCurrentIndex;
+  }, [validCurrentIndex]);
+
+  // Slice the list to hide previously played songs from the UI
+  const visibleSongs = useMemo(
+    () => (Array.isArray(songsList) ? songsList.slice(validCurrentIndex) : []),
+    [songsList, validCurrentIndex]
+  );
 
   const handleDragEnd = async (result) => {
     if (!result.destination) return;
-    
-    // These are relative to the VISIBLE array
+
     const sourceIndex = result.source.index;
     const destinationIndex = result.destination.index;
 
     if (destinationIndex === sourceIndex) return;
 
-    // 🐛 FIX 3: Convert UI indices back to Absolute indices for the original array
     const absoluteSourceIndex = validCurrentIndex + sourceIndex;
     const absoluteDestinationIndex = validCurrentIndex + destinationIndex;
 
     const reorderedQueue = Array.from(songsList);
-    
-    // Extract & Insert using absolute indices
     const [movedItem] = reorderedQueue.splice(absoluteSourceIndex, 1);
     reorderedQueue.splice(absoluteDestinationIndex, 0, movedItem);
 
-    let newPlayingIndex = currentPlaying?.queueIndex;
+    // Always track from validCurrentIndex instead of falling back to findIndex(0)
+    let newPlayingIndex = validCurrentIndex;
 
-    // Shift the playing index if affected by the drag
-    if (newPlayingIndex !== undefined) {
-      if (absoluteSourceIndex === newPlayingIndex) {
-        newPlayingIndex = absoluteDestinationIndex;
-      } else if (absoluteSourceIndex < newPlayingIndex && absoluteDestinationIndex >= newPlayingIndex) {
-        newPlayingIndex -= 1;
-      } else if (absoluteSourceIndex > newPlayingIndex && absoluteDestinationIndex <= newPlayingIndex) {
-        newPlayingIndex += 1;
-      }
-    } else {
-      newPlayingIndex = reorderedQueue.findIndex((s) => s.id === currentPlaying?.id);
+    if (absoluteSourceIndex === newPlayingIndex) {
+      newPlayingIndex = absoluteDestinationIndex;
+    } else if (
+      absoluteSourceIndex < newPlayingIndex &&
+      absoluteDestinationIndex >= newPlayingIndex
+    ) {
+      newPlayingIndex -= 1;
+    } else if (
+      absoluteSourceIndex > newPlayingIndex &&
+      absoluteDestinationIndex <= newPlayingIndex
+    ) {
+      newPlayingIndex += 1;
     }
 
     const updatedCurrentPlaying = {
       ...currentPlaying,
-      queueIndex: newPlayingIndex
+      queueIndex: newPlayingIndex,
     };
 
-    setVideoIds(reorderedQueue); 
+    lastValidIndexRef.current = newPlayingIndex;
+    setVideoIds(reorderedQueue);
     setSongsList(reorderedQueue);
     setCurrentPlaying(updatedCurrentPlaying);
 
@@ -123,14 +156,15 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
       const isSolo = playerMode === PLAYER_MODE.SOLO;
       if (isSolo) {
         localStorage.setItem(localStorage_soloQueue, JSON.stringify(reorderedQueue));
-        localStorage.setItem(localStorage_currentPlaying, JSON.stringify(updatedCurrentPlaying));
-      } else {
-        if (roomCode) {
-          await updateDoc(doc(db, "room", roomCode), {
-            currentSong: reorderedQueue,
-            currentPlaying: updatedCurrentPlaying
-          });
-        }
+        localStorage.setItem(
+          localStorage_currentPlaying,
+          JSON.stringify(updatedCurrentPlaying)
+        );
+      } else if (roomCode) {
+        await updateDoc(doc(db, "room", roomCode), {
+          currentSong: reorderedQueue,
+          currentPlaying: updatedCurrentPlaying,
+        });
       }
     } catch (err) {
       console.error("Failed to reorder playlist:", err);
@@ -159,52 +193,55 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
           borderTopRightRadius: "14px",
         }}
       >
-        <div className="border-1 border-gray-500 p-[1px] bg-gray-500 w-8 rounded-full mx-auto mt-3" onClick={handleOpen} />
+        <div
+          className="border-1 border-gray-500 p-[1px] bg-gray-500 w-8 rounded-full mx-auto mt-3 cursor-pointer"
+          onClick={handleOpen}
+        />
         <OffcanvasHeader>
           <h6 className="font-bold">Queue</h6>
-          <p className="text-gray-500 text-sm">
-            Upcoming Tracks
-          </p>
+          <p className="text-gray-500 text-sm">Upcoming Tracks</p>
         </OffcanvasHeader>
         <OffcanvasBody className="-mt-7">
           <DragDropContext onDragEnd={handleDragEnd}>
             <Droppable droppableId="playlist-droppable">
               {(provided) => (
-                <div 
-                  {...provided.droppableProps} 
+                <div
+                  {...provided.droppableProps}
                   ref={provided.innerRef}
                   className="w-full"
                 >
                   {visibleSongs.length > 0 ? (
                     visibleSongs.map((song, i) => {
-                      
-                      // 🐛 FIX 4: Calculate the absolute index for verification & unique IDs
                       const absoluteIndex = validCurrentIndex + i;
-                      const isExactlyThisSong = currentPlaying?.id === song.id && (currentPlaying?.queueIndex === absoluteIndex || currentPlaying?.queueIndex === undefined);
+                      // Highlight ONLY the exact playing index, never a future duplicate
+                      const isExactlyThisSong =
+                        absoluteIndex === validCurrentIndex &&
+                        currentPlaying?.id === song.id;
 
                       return (
-                        <Draggable 
-                          key={`${song.id || 'fallback'}-${absoluteIndex}`} 
-                          draggableId={`${song.id || 'fallback'}-${absoluteIndex}`} 
-                          index={i} // MUST be relative `i` for Drag/Drop to work
+                        <Draggable
+                          key={`${song.id || "fallback"}-${absoluteIndex}`}
+                          draggableId={`${song.id || "fallback"}-${absoluteIndex}`}
+                          index={i}
                         >
                           {(provided, snapshot) => (
-                            <div 
+                            <div
                               ref={provided.innerRef}
                               {...provided.draggableProps}
                               className={`flex items-center justify-between gap-2 mb-4 rounded-md transition-colors ${
-                                snapshot.isDragging ? "bg-zinc-800 shadow-xl z-50 p-2 -mx-2" : ""
+                                snapshot.isDragging
+                                  ? "bg-zinc-800 shadow-xl z-50 p-2 -mx-2"
+                                  : ""
                               }`}
                             >
-                              
                               <div className="flex flex-row gap-2 flex-1 min-w-0">
                                 <img
                                   src={song.image || ""}
                                   alt="thumbnail"
+                                  referrerPolicy="no-referrer"
                                   className="h-12 w-14 rounded-sm object-cover shrink-0"
                                 />
                                 <span className="flex items-start gap-2 flex-1 min-w-0">
-                                  
                                   {isExactlyThisSong ? (
                                     !isPause ? (
                                       <div className="sound-bars shrink-0 mt-1">
@@ -213,16 +250,20 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
                                         <div className="bar bar3"></div>
                                       </div>
                                     ) : (
-                                      <div className="text-slate-200 text-lg shrink-0 mt-[-4px]">...</div>
+                                      <div className="text-slate-200 text-lg shrink-0 mt-[-4px]">
+                                        ...
+                                      </div>
                                     )
                                   ) : null}
-                                  
+
                                   <div className="flex-1 min-w-0">
                                     <div className="line-clamp-1 text-sm font-medium">
                                       {song.title || "Song name"}
                                     </div>
                                     <p className="flex items-center gap-1 text-xs text-gray-500 mt-1 truncate">
-                                      {playerMode === PLAYER_MODE.JAM ? song.playedBy : song?.channelName}
+                                      {playerMode === PLAYER_MODE.JAM
+                                        ? song.playedBy
+                                        : song?.channelName}
                                     </p>
                                   </div>
                                 </span>
@@ -235,14 +276,18 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
                                     onClick={isPause ? handlePlay : handlePause}
                                   >
                                     {isPause ? (
-                                      <IoPlay size={16} color="black" className="ml-0.5" />
+                                      <IoPlay
+                                        size={16}
+                                        color="black"
+                                        className="ml-0.5"
+                                      />
                                     ) : (
                                       <IoPause size={16} color="black" />
                                     )}
                                   </div>
                                 )}
 
-                                <div 
+                                <div
                                   {...provided.dragHandleProps}
                                   className="cursor-grab active:cursor-grabbing text-gray-500 hover:text-white p-1"
                                 >
@@ -260,7 +305,7 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
                       No song played yet!
                     </p>
                   )}
-                  {provided.placeholder} 
+                  {provided.placeholder}
                 </div>
               )}
             </Droppable>
