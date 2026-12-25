@@ -263,7 +263,7 @@ const AddToPlaylistDrawer = ({ isOpen, toggle, songDetails }) => {
               </p>
             )}
             {statusMessage && (
-              <p className="text-xs text-emerald-400 bg-emerald-500/10 rounded-lg px-3 py-2 mb-3">
+              <p className="text-xs text-[#1ed760] bg-emerald-500/10 rounded-lg px-3 py-2 mb-3">
                 {statusMessage}
               </p>
             )}
@@ -437,7 +437,7 @@ const AddToPlaylistDrawer = ({ isOpen, toggle, songDetails }) => {
             <button
               type="submit"
               disabled={isSubmitting || !playlistName.trim() || !!thumbnailError}
-              className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-700 disabled:text-gray-400 text-black font-semibold text-sm py-2.5 rounded-lg transition-colors mt-1"
+              className="w-full bg-[#1ed760] hover:bg-[#1ed760] disabled:bg-zinc-700 disabled:text-gray-400 text-black font-semibold text-sm py-2.5 rounded-lg transition-colors mt-1"
             >
               {isSubmitting ? "Creating..." : "Create & Add Song"}
             </button>

@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.8.2] - 2026-12-25
+### Fixed
+- Added user_id in the headers to fix playlist api failure
+
 ## [4.8.1] - 2026-12-25
 ### Improvements
 - Added front LRU cache for custom playlists

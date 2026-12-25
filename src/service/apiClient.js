@@ -20,6 +20,7 @@ apiClient.interceptors.request.use(
       // Get a fresh token (Firebase automatically handles refreshing if expired)
       const token = await user.getIdToken();
       config.headers['Authorization'] = `Bearer ${token}`;
+      config.headers["user_id"] = user.uid
     }
 
     return config;
