@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.7.2] - 2026-12-25
+### Fixes
+- Fixed cache and cache update for playlist thumbnails
+
 ## [4.7.1] - 2026-12-22
 ### Changes
 - Changed Shimmer in playlist view

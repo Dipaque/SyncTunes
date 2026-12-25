@@ -225,6 +225,25 @@ const PlaylistKebabMenu = ({
         await onPlaylistUpdated?.(data.playlist);
       }
 
+   // 1. Delete old cached thumbnail BEFORE updating UI state
+   if ('caches' in window && (newThumbnail || removeThumbnail)) {
+    const urlsToClear = new Set(
+      [playlist?.thumbnail, data?.playlist?.thumbnail]
+        .filter(Boolean)
+        .map((url) => url.split('?')[0])
+    );
+
+    if (urlsToClear.size > 0) {
+      const cache = await caches.open('synctunes-images-v2');
+      await Promise.all([...urlsToClear].map((url) => cache.delete(url)));
+    }
+  }
+
+  // 2. Now update state so <img> fetches the fresh image from network
+    if (data?.playlist) {
+        await onPlaylistUpdated?.(data.playlist);
+    }
+
       closeEditDrawer();
       onShowToast?.('Playlist updated');
     } catch (err) {

@@ -1,4 +1,4 @@
-const IMAGE_CACHE = 'synctunes-images-v1';
+const IMAGE_CACHE = 'synctunes-images-v2';
 const MAX_CACHED_IMAGES = 350;
 
 const IMAGE_HOSTS = [
@@ -7,35 +7,25 @@ const IMAGE_HOSTS = [
   'yt3.ggpht.com',
 ];
 
-const isCacheableImage = (url) => {
-  if (IMAGE_HOSTS.some((host) => url.hostname.endsWith(host))) {
-    return true;
-  }
-  // Cache Supabase private playlist thumbnails
-  if (
-    url.hostname.endsWith('.supabase.co') &&
-    url.pathname.includes('/storage/v1/object/sign/playlist_thumbnails/')
-  ) {
-    return true;
-  }
-  return false;
-};
+const isSupabaseThumbnail = (url) =>
+  url.hostname.endsWith('.supabase.co') &&
+  url.pathname.includes('/storage/v1/object/sign/playlist_thumbnails/');
+
+const isCacheableImage = (url) =>
+  IMAGE_HOSTS.some((host) => url.hostname.endsWith(host)) ||
+  isSupabaseThumbnail(url);
 
 /**
  * Strips rotating `?token=...` from Supabase signed URLs so the same
  * playlist thumbnail always hits the same cache entry.
  */
-const getNormalizedCacheKey = (request) => {
-  const url = new URL(request.url);
-  if (url.hostname.endsWith('.supabase.co')) {
-    return new Request(`${url.origin}${url.pathname}`, { method: 'GET' });
+const getNormalizedCacheKey = (request, url) => {
+  if (isSupabaseThumbnail(url)) {
+    return `${url.origin}${url.pathname}`;
   }
   return request;
 };
 
-/**
- * Keeps disk usage bounded by evicting oldest entries once over MAX_CACHED_IMAGES.
- */
 const trimCache = async (cacheName, maxItems) => {
   const cache = await caches.open(cacheName);
   const keys = await cache.keys();
@@ -64,28 +54,42 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || request.destination !== 'image') return;
 
   const url = new URL(request.url);
   if (!isCacheableImage(url)) return;
 
+  const isSupabase = isSupabaseThumbnail(url);
+
   event.respondWith(
     (async () => {
       const cache = await caches.open(IMAGE_CACHE);
-      const cacheKey = getNormalizedCacheKey(request);
+      const cacheKey = getNormalizedCacheKey(request, url);
 
-      // 1. Cache-First: return instantly if already on disk
+      // 1. Cache-First
       const cached = await cache.match(cacheKey);
       if (cached) return cached;
 
-      // 2. Network fallback + save to cache
+      // 2. Network fallback
       try {
-        const response = await fetch(request);
-        // Save both standard 200 responses and opaque cross-origin image responses
-        if (response && (response.ok || response.type === 'opaque')) {
-          cache.put(cacheKey, response.clone());
-          trimCache(IMAGE_CACHE, MAX_CACHED_IMAGES);
+        // Use CORS mode for Supabase so we can verify 200 OK + image/* content-type
+        const response = isSupabase
+          ? await fetch(request.url, { mode: 'cors', credentials: 'omit' })
+          : await fetch(request);
+
+        const contentType = response.headers.get('content-type') || '';
+        const isValidToCache = isSupabase
+          ? response.ok && contentType.startsWith('image/')
+          : response.ok || response.type === 'opaque';
+
+        if (isValidToCache) {
+          event.waitUntil(
+            cache
+              .put(cacheKey, response.clone())
+              .then(() => trimCache(IMAGE_CACHE, MAX_CACHED_IMAGES))
+          );
         }
+
         return response;
       } catch {
         return new Response('', { status: 504 });
