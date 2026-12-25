@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { useStateContext } from "../Context/ContextProvider";
 import { Offcanvas, OffcanvasBody, OffcanvasHeader } from "reactstrap";
 import { HiOutlineQueueList } from "react-icons/hi2";
@@ -12,8 +12,158 @@ import {
 } from "../constants";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase-config";
-import { IoPause, IoPlay } from "react-icons/io5";
+import { IoPause, IoPlay, IoTrashOutline } from "react-icons/io5";
 import NotFoundGraphic from "../assests/notFound";
+
+const SWIPE_THRESHOLD_PX = 95;
+const SWIPE_VELOCITY_THRESHOLD = 0.45; // px/ms
+
+/**
+ * Wraps a queue row with horizontal swipe-left / swipe-right to remove.
+ * Uses direct DOM transforms for 60fps feedback and avoids conflicting with
+ * vertical scroll or @hello-pangea/dnd drag handles.
+ */
+const SwipeableQueueItem = memo(({ isDragging, onRemove, children }) => {
+  const foregroundRef = useRef(null);
+  const removeTimerRef = useRef(null);
+
+  const gestureRef = useRef({
+    active: false,
+    axis: null, // "x" | "y" | null
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    lastDeltaX: 0,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (removeTimerRef.current) clearTimeout(removeTimerRef.current);
+    };
+  }, []);
+
+  const onTouchStart = useCallback(
+    (e) => {
+      if (isDragging || e.touches.length !== 1) return;
+
+      // Do not hijack touches starting on the drag handle or play/pause button
+      if (e.target?.closest?.('[data-no-swipe="true"]')) return;
+
+      const touch = e.touches[0];
+      gestureRef.current = {
+        active: true,
+        axis: null,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        startTime: Date.now(),
+        lastDeltaX: 0,
+      };
+
+      if (foregroundRef.current) {
+        foregroundRef.current.style.transition = "none";
+      }
+    },
+    [isDragging]
+  );
+
+  const onTouchMove = useCallback((e) => {
+    const g = gestureRef.current;
+    const el = foregroundRef.current;
+    if (!g.active || g.axis === "y" || !el || e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - g.startX;
+    const dy = touch.clientY - g.startY;
+
+    // Lock axis after 10px of movement so vertical scrolling stays uninterrupted
+    if (!g.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        g.axis = "y";
+        return;
+      }
+      g.axis = "x";
+    }
+
+    g.lastDeltaX = dx;
+    el.style.transform = `translate3d(${dx}px, 0, 0)`;
+  }, []);
+
+  const finishSwipe = useCallback(
+    (canceled = false) => {
+      const g = gestureRef.current;
+      const el = foregroundRef.current;
+
+      if (!g.active || g.axis !== "x" || !el) {
+        g.active = false;
+        g.axis = null;
+        g.lastDeltaX = 0;
+        return;
+      }
+
+      const elapsed = Math.max(Date.now() - g.startTime, 1);
+      const velocity = Math.abs(g.lastDeltaX) / elapsed;
+      const dynamicThreshold = Math.min(SWIPE_THRESHOLD_PX, el.offsetWidth * 0.32);
+
+      const shouldRemove =
+        !canceled &&
+        (Math.abs(g.lastDeltaX) >= dynamicThreshold ||
+          (Math.abs(g.lastDeltaX) >= 40 && velocity > SWIPE_VELOCITY_THRESHOLD));
+
+      if (shouldRemove) {
+        const direction = g.lastDeltaX > 0 ? 1 : -1;
+        el.style.transition = "transform 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease";
+        el.style.transform = `translate3d(${direction * 100}%, 0, 0)`;
+        el.style.opacity = "0";
+
+        removeTimerRef.current = setTimeout(() => {
+          removeTimerRef.current = null;
+          onRemove();
+        }, 170);
+      } else {
+        // Snap back cleanly
+        el.style.transition = "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)";
+        el.style.transform = "translate3d(0, 0, 0)";
+      }
+
+      g.active = false;
+      g.axis = null;
+      g.lastDeltaX = 0;
+    },
+    [onRemove]
+  );
+
+  return (
+    <div className="relative overflow-hidden rounded-md mb-4">
+      {/* Red delete backdrop revealed on swipe left or right */}
+      <div className="absolute inset-0 bg-red-600/90 flex items-center justify-between px-4 rounded-md pointer-events-none">
+        <div className="flex items-center gap-1.5 text-white text-xs font-medium">
+          <IoTrashOutline size={18} />
+          <span>Remove</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-white text-xs font-medium">
+          <span>Remove</span>
+          <IoTrashOutline size={18} />
+        </div>
+      </div>
+
+      {/* Foreground swipeable row */}
+      <div
+        ref={foregroundRef}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={() => finishSwipe(false)}
+        onTouchCancel={() => finishSwipe(true)}
+        className={`relative bg-zinc-900 rounded-md touch-pan-y will-change-transform ${
+          isDragging ? "bg-zinc-800 shadow-xl z-50 p-2 -mx-2" : ""
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+});
+SwipeableQueueItem.displayName = "SwipeableQueueItem";
 
 const QueueDrawer = ({ handlePlay, handlePause }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -53,7 +203,6 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
 
           if (snapshot.exists()) {
             const data = snapshot.data();
-            // Keep duplicates intact so repeated songs play in their queued positions
             setSongsList(Array.isArray(data?.currentSong) ? data.currentSong : []);
           }
         } catch (error) {
@@ -74,7 +223,6 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
   const validCurrentIndex = useMemo(() => {
     if (!Array.isArray(songsList) || songsList.length === 0) return 0;
 
-    // 1. Trust explicit queueIndex if it matches the currently playing song ID
     const explicitIdx = currentPlaying?.queueIndex;
     if (
       typeof explicitIdx === "number" &&
@@ -87,7 +235,6 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
 
     if (!currentPlaying?.id) return 0;
 
-    // 2. Fallback: search FORWARD from the last known index first (prevents jumping to index 0)
     const startFrom = Math.min(lastValidIndexRef.current, songsList.length - 1);
     for (let i = Math.max(0, startFrom); i < songsList.length; i++) {
       if (songsList[i]?.id === currentPlaying.id) {
@@ -95,7 +242,6 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
       }
     }
 
-    // 3. Final fallback: search from the start (e.g., user skipped backward)
     const fallbackIdx = songsList.findIndex((s) => s?.id === currentPlaying.id);
     return fallbackIdx !== -1 ? fallbackIdx : 0;
   }, [songsList, currentPlaying?.id, currentPlaying?.queueIndex]);
@@ -108,6 +254,92 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
   const visibleSongs = useMemo(
     () => (Array.isArray(songsList) ? songsList.slice(validCurrentIndex) : []),
     [songsList, validCurrentIndex]
+  );
+
+  /**
+   * Persists queue + currentPlaying changes to localStorage (Solo) or Firestore (Jam).
+   */
+  const persistQueueUpdate = useCallback(
+    async (nextQueue, nextCurrentPlaying) => {
+      try {
+        const isSolo = playerMode === PLAYER_MODE.SOLO;
+        if (isSolo) {
+          localStorage.setItem(localStorage_soloQueue, JSON.stringify(nextQueue));
+          if (nextCurrentPlaying) {
+            localStorage.setItem(
+              localStorage_currentPlaying,
+              JSON.stringify(nextCurrentPlaying)
+            );
+          } else {
+            localStorage.removeItem(localStorage_currentPlaying);
+          }
+        } else if (roomCode) {
+          await updateDoc(doc(db, "room", roomCode), {
+            currentSong: nextQueue,
+            currentPlaying: nextCurrentPlaying,
+          });
+        }
+      } catch (err) {
+        console.error("Failed to sync queue update:", err);
+      }
+    },
+    [playerMode, roomCode]
+  );
+
+  /**
+   * Removes a song at its absolute index in songsList and keeps queueIndex aligned.
+   */
+  const handleRemoveSong = useCallback(
+    async (absoluteIndex) => {
+      if (!Array.isArray(songsList) || absoluteIndex < 0 || absoluteIndex >= songsList.length) {
+        return;
+      }
+
+      const updatedQueue = Array.from(songsList);
+      updatedQueue.splice(absoluteIndex, 1);
+
+      let nextPlayingIndex = validCurrentIndex;
+      let updatedCurrentPlaying = currentPlaying;
+
+      if (updatedQueue.length === 0) {
+        nextPlayingIndex = 0;
+        updatedCurrentPlaying = null;
+      } else if (absoluteIndex === validCurrentIndex) {
+        // Removed the currently playing track -> play the next track (or clamp to last)
+        nextPlayingIndex = Math.min(validCurrentIndex, updatedQueue.length - 1);
+        updatedCurrentPlaying = {
+          ...updatedQueue[nextPlayingIndex],
+          queueIndex: nextPlayingIndex,
+        };
+      } else if (absoluteIndex < validCurrentIndex) {
+        nextPlayingIndex = validCurrentIndex - 1;
+        updatedCurrentPlaying = {
+          ...currentPlaying,
+          queueIndex: nextPlayingIndex,
+        };
+      } else {
+        updatedCurrentPlaying = {
+          ...currentPlaying,
+          queueIndex: validCurrentIndex,
+        };
+      }
+
+      lastValidIndexRef.current = nextPlayingIndex;
+      setVideoIds(updatedQueue);
+      setSongsList(updatedQueue);
+      setCurrentPlaying(updatedCurrentPlaying);
+
+      await persistQueueUpdate(updatedQueue, updatedCurrentPlaying);
+    },
+    [
+      songsList,
+      validCurrentIndex,
+      currentPlaying,
+      setVideoIds,
+      setSongsList,
+      setCurrentPlaying,
+      persistQueueUpdate,
+    ]
   );
 
   const handleDragEnd = async (result) => {
@@ -125,7 +357,6 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
     const [movedItem] = reorderedQueue.splice(absoluteSourceIndex, 1);
     reorderedQueue.splice(absoluteDestinationIndex, 0, movedItem);
 
-    // Always track from validCurrentIndex instead of falling back to findIndex(0)
     let newPlayingIndex = validCurrentIndex;
 
     if (absoluteSourceIndex === newPlayingIndex) {
@@ -152,23 +383,7 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
     setSongsList(reorderedQueue);
     setCurrentPlaying(updatedCurrentPlaying);
 
-    try {
-      const isSolo = playerMode === PLAYER_MODE.SOLO;
-      if (isSolo) {
-        localStorage.setItem(localStorage_soloQueue, JSON.stringify(reorderedQueue));
-        localStorage.setItem(
-          localStorage_currentPlaying,
-          JSON.stringify(updatedCurrentPlaying)
-        );
-      } else if (roomCode) {
-        await updateDoc(doc(db, "room", roomCode), {
-          currentSong: reorderedQueue,
-          currentPlaying: updatedCurrentPlaying,
-        });
-      }
-    } catch (err) {
-      console.error("Failed to reorder playlist:", err);
-    }
+    await persistQueueUpdate(reorderedQueue, updatedCurrentPlaying);
   };
 
   return (
@@ -213,7 +428,6 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
                   {visibleSongs.length > 0 ? (
                     visibleSongs.map((song, i) => {
                       const absoluteIndex = validCurrentIndex + i;
-                      // Highlight ONLY the exact playing index, never a future duplicate
                       const isExactlyThisSong =
                         absoluteIndex === validCurrentIndex &&
                         currentPlaying?.id === song.id;
@@ -228,72 +442,76 @@ const QueueDrawer = ({ handlePlay, handlePause }) => {
                             <div
                               ref={provided.innerRef}
                               {...provided.draggableProps}
-                              className={`flex items-center justify-between gap-2 mb-4 rounded-md transition-colors ${
-                                snapshot.isDragging
-                                  ? "bg-zinc-800 shadow-xl z-50 p-2 -mx-2"
-                                  : ""
-                              }`}
                             >
-                              <div className="flex flex-row gap-2 flex-1 min-w-0">
-                                <img
-                                  src={song.image || ""}
-                                  alt="thumbnail"
-                                  referrerPolicy="no-referrer"
-                                  className="h-12 w-14 rounded-sm object-cover shrink-0"
-                                />
-                                <span className="flex items-start gap-2 flex-1 min-w-0">
-                                  {isExactlyThisSong ? (
-                                    !isPause ? (
-                                      <div className="sound-bars shrink-0 mt-1">
-                                        <div className="bar bar1"></div>
-                                        <div className="bar bar2"></div>
-                                        <div className="bar bar3"></div>
-                                      </div>
-                                    ) : (
-                                      <div className="text-slate-200 text-lg shrink-0 mt-[-4px]">
-                                        ...
-                                      </div>
-                                    )
-                                  ) : null}
+                              <SwipeableQueueItem
+                                isDragging={snapshot.isDragging}
+                                onRemove={() => handleRemoveSong(absoluteIndex)}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-row gap-2 flex-1 min-w-0">
+                                    <img
+                                      src={song.image || ""}
+                                      alt="thumbnail"
+                                      referrerPolicy="no-referrer"
+                                      className="h-12 w-14 rounded-sm object-cover shrink-0"
+                                    />
+                                    <span className="flex items-start gap-2 flex-1 min-w-0">
+                                      {isExactlyThisSong ? (
+                                        !isPause ? (
+                                          <div className="sound-bars shrink-0 mt-1">
+                                            <div className="bar bar1"></div>
+                                            <div className="bar bar2"></div>
+                                            <div className="bar bar3"></div>
+                                          </div>
+                                        ) : (
+                                          <div className="text-slate-200 text-lg shrink-0 mt-[-4px]">
+                                            ...
+                                          </div>
+                                        )
+                                      ) : null}
 
-                                  <div className="flex-1 min-w-0">
-                                    <div className="line-clamp-1 text-sm font-medium">
-                                      {song.title || "Song name"}
-                                    </div>
-                                    <p className="flex items-center gap-1 text-xs text-gray-500 mt-1 truncate">
-                                      {playerMode === PLAYER_MODE.JAM
-                                        ? song.playedBy
-                                        : song?.channelName}
-                                    </p>
+                                      <div className="flex-1 min-w-0">
+                                        <div className="line-clamp-1 text-sm font-medium">
+                                          {song.title || "Song name"}
+                                        </div>
+                                        <p className="flex items-center gap-1 text-xs text-gray-500 mt-1 truncate">
+                                          {playerMode === PLAYER_MODE.JAM
+                                            ? song.playedBy
+                                            : song?.channelName}
+                                        </p>
+                                      </div>
+                                    </span>
                                   </div>
-                                </span>
-                              </div>
 
-                              <div className="flex items-center gap-3 shrink-0">
-                                {isExactlyThisSong && (
-                                  <div
-                                    className="bg-slate-200 rounded-full p-2 cursor-pointer hover:bg-white transition-colors"
-                                    onClick={isPause ? handlePlay : handlePause}
-                                  >
-                                    {isPause ? (
-                                      <IoPlay
-                                        size={16}
-                                        color="black"
-                                        className="ml-0.5"
-                                      />
-                                    ) : (
-                                      <IoPause size={16} color="black" />
+                                  <div className="flex items-center gap-3 shrink-0">
+                                    {isExactlyThisSong && (
+                                      <div
+                                        data-no-swipe="true"
+                                        className="bg-slate-200 rounded-full p-2 cursor-pointer hover:bg-white transition-colors"
+                                        onClick={isPause ? handlePlay : handlePause}
+                                      >
+                                        {isPause ? (
+                                          <IoPlay
+                                            size={16}
+                                            color="black"
+                                            className="ml-0.5"
+                                          />
+                                        ) : (
+                                          <IoPause size={16} color="black" />
+                                        )}
+                                      </div>
                                     )}
-                                  </div>
-                                )}
 
-                                <div
-                                  {...provided.dragHandleProps}
-                                  className="cursor-grab active:cursor-grabbing text-gray-500 hover:text-white p-1"
-                                >
-                                  <HiOutlineMenuAlt4 size={22} />
+                                    <div
+                                      {...provided.dragHandleProps}
+                                      data-no-swipe="true"
+                                      className="cursor-grab active:cursor-grabbing text-gray-500 hover:text-white p-1"
+                                    >
+                                      <HiOutlineMenuAlt4 size={22} />
+                                    </div>
+                                  </div>
                                 </div>
-                              </div>
+                              </SwipeableQueueItem>
                             </div>
                           )}
                         </Draggable>

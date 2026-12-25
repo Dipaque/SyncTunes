@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.8.0] - 20206-12-25
+### Added
+- Added swipe to remove from queued songs
+
+### Fixed
+- Fixed artist songs and album lazy loading
+
+### Improvements
+- Improvised swipe animation for better smoothness
+
 ## [4.7.2] - 2026-12-25
 ### Fixes
 - Fixed cache and cache update for playlist thumbnails

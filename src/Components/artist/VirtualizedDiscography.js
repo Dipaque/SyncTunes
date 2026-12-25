@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState, memo } from "react";
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import React, { useEffect, useRef, memo } from "react";
 import SongCard from "../SongCard";
 
 const AlbumTile = memo(({ album, onSelect }) => (
@@ -31,82 +30,87 @@ const RowLoader = () => (
   </div>
 );
 
+/**
+ * Triggers `loadMore` whenever the bottom sentinel approaches the viewport.
+ * Works with both `window` scroll and nested `overflow-y-auto` containers.
+ */
+const useInfiniteSentinel = ({
+  hasMore,
+  isLoadingMore,
+  error,
+  loadMore,
+  itemCount,
+}) => {
+  const sentinelRef = useRef(null);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || isLoadingMore || error) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          loadMore();
+        }
+      },
+      { rootMargin: "400px 0px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, isLoadingMore, error, loadMore, itemCount]);
+
+  return sentinelRef;
+};
+
 export const VirtualizedSongsList = ({
-  songs,
+  songs = [],
   hasMore,
   isLoadingMore,
   error,
   loadMore,
   emptyMessage = "No songs available.",
 }) => {
-  const listRef = useRef(null);
-  const [scrollMargin, setScrollMargin] = useState(0);
-
-  useEffect(() => {
-    if (listRef.current) {
-      setScrollMargin(listRef.current.offsetTop);
-    }
-  }, [songs.length]);
-
-  const rowCount = hasMore ? songs.length + 1 : songs.length;
-
-  const rowVirtualizer = useWindowVirtualizer({
-    count: rowCount,
-    estimateSize: () => 68,
-    overscan: 6,
-    scrollMargin,
+  const sentinelRef = useInfiniteSentinel({
+    hasMore,
+    isLoadingMore,
+    error,
+    loadMore,
+    itemCount: songs.length,
   });
 
-  const virtualItems = rowVirtualizer.getVirtualItems();
-
-  useEffect(() => {
-    const lastItem = virtualItems[virtualItems.length - 1];
-    if (!lastItem) return;
-
-    if (lastItem.index >= songs.length - 3 && hasMore && !isLoadingMore && !error) {
-      loadMore();
-    }
-  }, [virtualItems, songs.length, hasMore, isLoadingMore, error, loadMore]);
-
   if (!songs.length && !isLoadingMore) {
-    return <p className="text-center text-gray-400 py-10 text-sm">{emptyMessage}</p>;
+    return (
+      <p className="text-center text-gray-400 py-10 text-sm">{emptyMessage}</p>
+    );
   }
 
   return (
-    <div ref={listRef} className="w-full">
-      <div
-        className="relative w-full"
-        style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
-      >
-        {virtualItems.map((virtualRow) => {
-          const isLoaderRow = virtualRow.index >= songs.length;
-          const song = songs[virtualRow.index];
+    <div className="w-full flex flex-col gap-1">
+      {songs.map((song, idx) => (
+        <div
+          key={song.videoId || `song-${idx}`}
+          style={{
+            contentVisibility: "auto",
+            containIntrinsicSize: "auto 68px",
+          }}
+        >
+          <SongCard
+            id={song.videoId}
+            type="SONG"
+            title={song.name}
+            image={song.thumbnail}
+            channelName={song.artistName}
+            artistId={song.artistId}
+          />
+        </div>
+      ))}
 
-          return (
-            <div
-              key={isLoaderRow ? "loader-row" : song.videoId}
-              className="absolute top-0 left-0 w-full"
-              style={{
-                height: `${virtualRow.size}px`,
-                transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
-              }}
-            >
-              {isLoaderRow ? (
-                <RowLoader />
-              ) : (
-                <SongCard
-                  id={song.videoId}
-                  type="SONG"
-                  title={song.name}
-                  image={song.thumbnail}
-                  channelName={song.artistName}
-                  artistId={song.artistId}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {hasMore && (
+        <div ref={sentinelRef} className="w-full py-2 min-h-[56px]">
+          {isLoadingMore && <RowLoader />}
+        </div>
+      )}
 
       {error && (
         <div className="text-center py-4">
@@ -125,7 +129,7 @@ export const VirtualizedSongsList = ({
 };
 
 export const VirtualizedAlbumsGrid = ({
-  albums,
+  albums = [],
   hasMore,
   isLoadingMore,
   error,
@@ -133,92 +137,51 @@ export const VirtualizedAlbumsGrid = ({
   onSelectAlbum,
   emptyMessage = "No albums available.",
 }) => {
-  const listRef = useRef(null);
-  const [columns, setColumns] = useState(2);
-  const [scrollMargin, setScrollMargin] = useState(0);
-
-  useEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-
-    const updateLayout = () => {
-      const w = el.clientWidth;
-      if (w >= 768) setColumns(4);
-      else if (w >= 520) setColumns(3);
-      else setColumns(2);
-      setScrollMargin(el.offsetTop);
-    };
-
-    updateLayout();
-    const observer = new ResizeObserver(updateLayout);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const totalRows = Math.ceil(albums.length / columns) + (hasMore ? 1 : 0);
-
-  const rowVirtualizer = useWindowVirtualizer({
-    count: totalRows,
-    estimateSize: () => 225,
-    overscan: 3,
-    scrollMargin,
+  const sentinelRef = useInfiniteSentinel({
+    hasMore,
+    isLoadingMore,
+    error,
+    loadMore,
+    itemCount: albums.length,
   });
 
-  const virtualRows = rowVirtualizer.getVirtualItems();
-
-  useEffect(() => {
-    const lastRow = virtualRows[virtualRows.length - 1];
-    if (!lastRow) return;
-
-    const loadedRows = Math.ceil(albums.length / columns);
-    if (lastRow.index >= loadedRows - 2 && hasMore && !isLoadingMore && !error) {
-      loadMore();
-    }
-  }, [virtualRows, albums.length, columns, hasMore, isLoadingMore, error, loadMore]);
-
   if (!albums.length && !isLoadingMore) {
-    return <p className="text-center text-gray-400 py-10 text-sm">{emptyMessage}</p>;
+    return (
+      <p className="text-center text-gray-400 py-10 text-sm">{emptyMessage}</p>
+    );
   }
 
   return (
-    <div ref={listRef} className="w-full">
-      <div
-        className="relative w-full"
-        style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
-      >
-        {virtualRows.map((virtualRow) => {
-          const startIdx = virtualRow.index * columns;
-          const rowAlbums = albums.slice(startIdx, startIdx + columns);
-          const isLoaderRow = rowAlbums.length === 0;
-
-          return (
-            <div
-              key={isLoaderRow ? "album-loader-row" : `row-${virtualRow.index}`}
-              className="absolute top-0 left-0 w-full grid gap-4 pb-4"
-              style={{
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                transform: `translateY(${virtualRow.start - rowVirtualizer.options.scrollMargin}px)`,
-              }}
-            >
-              {isLoaderRow
-                ? Array.from({ length: columns }).map((_, idx) => (
-                    <div key={idx} className="animate-pulse">
-                      <div className="w-full aspect-square rounded-md bg-zinc-800 mb-2" />
-                      <div className="h-3.5 bg-zinc-800 rounded w-3/4 mb-1.5" />
-                      <div className="h-3 bg-zinc-800 rounded w-1/3" />
-                    </div>
-                  ))
-                : rowAlbums.map((album) => (
-                    <AlbumTile
-                      key={album.albumId}
-                      album={album}
-                      onSelect={onSelectAlbum}
-                    />
-                  ))}
-            </div>
-          );
-        })}
+    <div className="w-full">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        {albums.map((album, idx) => (
+          <div
+            key={album.albumId || `album-${idx}`}
+            style={{
+              contentVisibility: "auto",
+              containIntrinsicSize: "auto 220px",
+            }}
+          >
+            <AlbumTile album={album} onSelect={onSelectAlbum} />
+          </div>
+        ))}
       </div>
+
+      {hasMore && (
+        <div
+          ref={sentinelRef}
+          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4 min-h-[60px]"
+        >
+          {isLoadingMore &&
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="animate-pulse">
+                <div className="w-full aspect-square rounded-md bg-zinc-800 mb-2" />
+                <div className="h-3.5 bg-zinc-800 rounded w-3/4 mb-1.5" />
+                <div className="h-3 bg-zinc-800 rounded w-1/3" />
+              </div>
+            ))}
+        </div>
+      )}
 
       {error && (
         <div className="text-center py-4">

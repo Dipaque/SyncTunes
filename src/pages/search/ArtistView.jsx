@@ -438,11 +438,11 @@ const ArtistView = () => {
           { id: TABS.OVERVIEW, label: "Overview" },
           {
             id: TABS.SONGS,
-            label: songsFeed.total ? `Songs (${songsFeed.total})` : "Songs",
+            label: "Songs",
           },
           {
             id: TABS.ALBUMS,
-            label: albumsFeed.total ? `Albums (${albumsFeed.total})` : "Albums",
+            label: "Albums",
           },
         ].map((tab) => (
           <button
