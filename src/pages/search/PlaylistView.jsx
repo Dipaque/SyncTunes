@@ -30,6 +30,59 @@ import AlbumShimmer from '../../Components/loading/AlbumShimmer';
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+  const PLAYLIST_CACHE_TRACKER_KEY = 'playlist_cache_tracker';
+  const MAX_PLAYLIST_CACHE_LIMIT = 10;
+  
+  const getPlaylistDetailCacheKey = (id) => `playlist_detail_${id}`;
+  
+  /**
+   * Moves `cacheKey` to the most-recent position in `playlist_cache_tracker`
+   * and evicts the oldest cached playlists beyond MAX_PLAYLIST_CACHE_LIMIT (10).
+   */
+  const touchPlaylistCacheLRU = async (cacheKey) => {
+    try {
+      let historyKeys = (await appCache.get(PLAYLIST_CACHE_TRACKER_KEY)) || [];
+      if (!Array.isArray(historyKeys)) historyKeys = [];
+  
+      // Move current key to the most-recent end
+      historyKeys = historyKeys.filter((k) => k !== cacheKey);
+      historyKeys.push(cacheKey);
+  
+      // Evict oldest keys past the 10-playlist limit
+      while (historyKeys.length > MAX_PLAYLIST_CACHE_LIMIT) {
+        const oldestKey = historyKeys.shift();
+        if (oldestKey && appCache.remove) {
+          await appCache.remove(oldestKey);
+        }
+      }
+  
+      await appCache.set(PLAYLIST_CACHE_TRACKER_KEY, historyKeys);
+    } catch (trackerErr) {
+      console.warn('Failed to update playlist cache tracker:', trackerErr);
+    }
+  };
+  
+  /**
+   * Removes a deleted playlist key from IndexedDB and `playlist_cache_tracker`.
+   */
+  const removePlaylistFromCacheLRU = async (cacheKey) => {
+    try {
+      if (appCache.remove) {
+        await appCache.remove(cacheKey);
+      }
+  
+      const historyKeys = await appCache.get(PLAYLIST_CACHE_TRACKER_KEY);
+      if (Array.isArray(historyKeys)) {
+        await appCache.set(
+          PLAYLIST_CACHE_TRACKER_KEY,
+          historyKeys.filter((k) => k !== cacheKey)
+        );
+      }
+    } catch (trackerErr) {
+      console.warn('Failed to clean playlist cache tracker:', trackerErr);
+    }
+  };
+
 /**
  * Renders the hero playlist cover (56x56):
  * uses custom thumbnail if set, otherwise builds a 1-to-4 song cover collage.
@@ -144,29 +197,86 @@ const PlaylistView = () => {
       return;
     }
 
+    let isMounted = true;
     const controller = new AbortController();
+    const detailCacheKey = getPlaylistDetailCacheKey(playlistId);
 
     const fetchCustomPlaylist = async () => {
-      setIsCustomLoading(true);
+      let hasCachedData = false;
+
+      // 1. Instant hydration from IndexedDB
+      try {
+        const cached = await appCache.get(detailCacheKey);
+        if (!isMounted) return;
+
+        if (cached?.id) {
+          hasCachedData = true;
+          setCustomPlaylist(cached);
+          setIsCustomLoading(false);
+          touchPlaylistCacheLRU(detailCacheKey); // Mark as recently visited
+        } else {
+          setIsCustomLoading(true);
+        }
+      } catch (cacheErr) {
+        console.error('Failed to read playlist cache:', cacheErr);
+        if (isMounted) setIsCustomLoading(true);
+      }
+
+      // 2. Background refresh from API
       try {
         const { data } = await apiClient.get(
           `${library_route}/playlists/${playlistId}`,
           { signal: controller.signal }
         );
-        setCustomPlaylist(data?.playlist || data || null);
+        if (!isMounted) return;
+
+        const freshPlaylist = data?.playlist || data || null;
+        setCustomPlaylist(freshPlaylist);
+
+        if (freshPlaylist?.id) {
+          await appCache.set(detailCacheKey, freshPlaylist);
+          await touchPlaylistCacheLRU(detailCacheKey); // Enforce max 10 limit
+        }
+      } catch (cacheErr) {
+        console.error('Failed to read playlist cache:', cacheErr);
+        if (isMounted) setIsCustomLoading(true);
+      }
+
+      // 2. Background refresh from API (also refreshes signed thumbnail URLs)
+      try {
+        const { data } = await apiClient.get(
+          `${library_route}/playlists/${playlistId}`,
+          { signal: controller.signal }
+        );
+        if (!isMounted) return;
+
+        const freshPlaylist = data?.playlist || data || null;
+        setCustomPlaylist(freshPlaylist);
+
+        if (freshPlaylist?.id) {
+          await appCache.set(detailCacheKey, freshPlaylist);
+        }
       } catch (err) {
         if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
         console.error('Failed to fetch custom playlist:', err);
-        setCustomPlaylist(null);
+
+        // Only clear UI if we didn't already hydrate from IndexedDB
+        if (isMounted && !hasCachedData) {
+          setCustomPlaylist(null);
+        }
       } finally {
-        if (!controller.signal.aborted) {
+        if (isMounted && !controller.signal.aborted) {
           setIsCustomLoading(false);
         }
       }
     };
 
     fetchCustomPlaylist();
-    return () => controller.abort();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
   }, [isCustomPlaylist, playlistId]);
 
   // 3. Normalize both data sources into a single consistent structure
@@ -417,6 +527,8 @@ const PlaylistView = () => {
           songs: optimisticSongs,
         };
         setCustomPlaylist(updatedPlaylist);
+
+        await appCache.set(getPlaylistDetailCacheKey(updatedPlaylist.id), updatedPlaylist);
 
         // Keep Library IndexedDB cache in sync (songCount + first 4 cover thumbs)
         if (userId) {

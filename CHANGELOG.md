@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.8.1] - 2026-12-25
+### Improvements
+- Added front LRU cache for custom playlists
+
 ## [4.8.0] - 20206-12-25
 ### Added
 - Added swipe to remove from queued songs
